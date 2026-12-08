@@ -1,0 +1,40 @@
+# Tandem with Docker Compose.
+#   docker compose up -d     then open http://<this-server>:8080
+# As-is, this is for trying it out. Before real families use it, put it behind a
+# reverse proxy with HTTPS (Caddy, Traefik, Nginx Proxy Manager…) and fill in the
+# "Going live" settings below. See README.md for every setting.
+services:
+  tandem:
+    image: ghcr.io/tyb0d/tandem-coparenting:latest
+    # Or build it from this folder instead of pulling the image:
+    # build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      # Everything (accounts, messages, receipts) is one file: ./data/tandem.db.
+      # Back up this folder.
+      - ./data:/data
+    environment:
+      # ---- Going live ----
+      # The https address your reverse proxy serves. Needed for email links and secure cookies.
+      # APP_URL: https://tandem.example.com
+      # You're behind a reverse proxy, so trust the visitor address it adds.
+      # Leave this off if port 8080 is reachable directly.
+      # TRUST_PROXY: "1"
+      # Who runs this server, shown in the privacy policy and terms.
+      OPERATOR_NAME: ""
+      CONTACT_EMAIL: ""
+
+      # ---- Email (alerts and password resets) ----
+      # EMAIL_PROVIDER: smtp
+      # EMAIL_FROM: Tandem <tandem@example.com>
+      # SMTP_HOST: smtp.example.com
+      # SMTP_PORT: "587"          # 465 for TLS from the start; 587 upgrades with STARTTLS
+      # SMTP_USER: tandem@example.com
+      # SMTP_PASSWORD: your-app-password
+
+      # ---- Optional: stream backups to S3-compatible storage (Litestream) ----
+      # BACKUP_URL: s3://my-bucket/tandem.db?endpoint=s3.example.com
+      # AWS_ACCESS_KEY_ID: ...
+      # AWS_SECRET_ACCESS_KEY: ...

@@ -1,13 +1,19 @@
-// Sending email through a provider's HTTPS API (no dependencies).
-//   EMAIL_PROVIDER=resend | postmark | console   (console prints emails to the log, for development)
+// Sending email through SMTP or a provider's HTTPS API (no dependencies).
+//   EMAIL_PROVIDER=smtp | resend | postmark | console   (console prints emails to the log, for development)
+import { sendSmtp } from './smtp.js';
 
-export function createMailer({ provider = '', apiKey = '', from = '', log = console } = {}) {
+export function createMailer({ provider = '', apiKey = '', from = '', smtp = {}, log = console } = {}) {
   if (!provider) return { enabled: false, async send() {} };
   if (provider === 'console') {
     return {
       enabled: true,
       async send(m) { log.log(`\n[email to ${m.to}] ${m.subject}\n${m.text}\n`); },
     };
+  }
+  if (provider === 'smtp') {
+    if (!smtp.host || !from) throw new Error('SMTP_HOST and EMAIL_FROM are required to send email over SMTP.');
+    if (smtp.tls && !['auto', 'off'].includes(smtp.tls)) throw new Error('SMTP_TLS must be "off" or left unset.');
+    return { enabled: true, send: (m) => sendSmtp(smtp, { from, ...m }) };
   }
   if (!apiKey || !from) throw new Error('EMAIL_API_KEY and EMAIL_FROM are required to send email.');
   const senders = {
@@ -23,7 +29,7 @@ export function createMailer({ provider = '', apiKey = '', from = '', log = cons
     }),
   };
   const sender = senders[provider];
-  if (!sender) throw new Error(`Unknown EMAIL_PROVIDER "${provider}". Use resend, postmark or console.`);
+  if (!sender) throw new Error(`Unknown EMAIL_PROVIDER "${provider}". Use smtp, resend, postmark or console.`);
   return {
     enabled: true,
     async send(m) {

@@ -2,7 +2,7 @@
 
 **A free, open-source co-parenting app.** One shared place for two parents: the custody calendar, the kids' expenses, and messages, with a record that neither parent can quietly change.
 
-In 2026 the biggest free option, AppClose, started charging both parents for a subscription, and TalkingParents dropped its free tier. Co-parenting is already expensive. Tandem is a free website with no ads: sign up, invite the other parent, done. The code is open, so anyone can check how it handles your family’s data, or run their own copy.
+The popular co-parenting apps charge a monthly subscription. [AppClose](https://appclose.com/pricing), for example, is $7.99–$8.99 a month, with fee waivers only if you qualify. Co-parenting is already expensive. Tandem is a free website with no ads: sign up, invite the other parent, done. The code is open, so anyone can check how it handles your family’s data, or run their own copy.
 
 <!-- Add the public address here once it’s live: **Use Tandem free at https://… ** -->
 
@@ -49,9 +49,27 @@ EMAIL_PROVIDER=console node server.js
 
 Open http://localhost:3000, create an account, and open the invite link in a private window to be the other parent. `EMAIL_PROVIDER=console` prints emails (alerts, password resets) in the terminal instead of sending them.
 
+## Run it with Docker
+
+```bash
+curl -O https://raw.githubusercontent.com/tyb0d/tandem-coparenting/main/compose.yaml
+docker compose up -d
+```
+
+Open `http://<your-server>:8080`. Everything lives in one file, `./data/tandem.db`, so back up that folder. Images are published for amd64 and arm64 at `ghcr.io/tyb0d/tandem-coparenting`.
+
+Before real families use it:
+
+1. Put it behind a reverse proxy with HTTPS (Caddy, Traefik, Nginx Proxy Manager…).
+2. In `compose.yaml`, set `APP_URL` to that https address and turn on `TRUST_PROXY`.
+3. Set up email, so parents get alerts and can reset a forgotten password. Any SMTP account works, including an app password from your email provider.
+4. Fill in `OPERATOR_NAME` and `CONTACT_EMAIL`, and read the privacy policy and terms at `/privacy` and `/terms`.
+
+To update: `docker compose pull && docker compose up -d`. Database changes apply automatically when it starts.
+
 ## Host it for real families
 
-[DEPLOY.md](DEPLOY.md) walks through putting Tandem online on Fly.io for about $5 a month, with a domain, email and continuous backups. The short version:
+Run it with Docker on your own server (above), or follow [DEPLOY.md](DEPLOY.md) to put it on Fly.io for about $5 a month, with a domain, email and continuous backups. Either way:
 
 - **One server, one SQLite file.** Everything, receipts included, is in `DATA_DIR/tandem.db`.
 - **Backups stream continuously.** The Docker image includes [Litestream](https://litestream.io), which copies every change to object storage (Fly Tigris, Cloudflare R2, S3) and restores automatically onto a fresh server. Daily snapshots are kept for 30 days.
@@ -63,9 +81,13 @@ Open http://localhost:3000, create an account, and open the invite link in a pri
 | Variable | Default | Meaning |
 |---|---|---|
 | `APP_URL` | none | Public address, like `https://tandem.example`. Required for email, because links in email only ever use this address. Also turns on secure cookies when it starts with https |
-| `EMAIL_PROVIDER` | none | `resend`, `postmark`, or `console` (prints to the log). Without it, alerts and password reset are off |
-| `EMAIL_API_KEY` | none | API key for the email provider. Keep it in your host’s secrets, not in a file |
-| `EMAIL_FROM` | none | Sender, like `Tandem <alerts@tandem.example>`. Must be on a domain verified with the provider |
+| `EMAIL_PROVIDER` | none | `smtp`, `resend`, `postmark`, or `console` (prints to the log). Without it, alerts and password reset are off |
+| `EMAIL_FROM` | none | Sender, like `Tandem <alerts@tandem.example>`. Must be an address your email account is allowed to send from |
+| `SMTP_HOST` | none | With `smtp`: your mail server, like `smtp.fastmail.com` |
+| `SMTP_PORT` | `587` | `465` connects with TLS from the start. Other ports must offer STARTTLS, or nothing is sent |
+| `SMTP_USER`, `SMTP_PASSWORD` | none | Login for the mail server (often an app password) |
+| `SMTP_TLS` | required | Set to `off` only for a relay on your own network that has no encryption |
+| `EMAIL_API_KEY` | none | With `resend` or `postmark`: the API key. Keep it in your host’s secrets, not in a file |
 | `TRUST_PROXY` | off | Set to `1` behind a proxy (Fly.io, Caddy, nginx) so rate limits see each visitor’s address. Never set it when the app is reachable directly, or visitors could fake their address |
 | `OPERATOR_NAME` | none | Who runs this server, shown in the privacy policy and terms |
 | `CONTACT_EMAIL` | none | Where parents send privacy and account requests |
@@ -76,12 +98,12 @@ Open http://localhost:3000, create an account, and open the invite link in a pri
 | `SECURE_COOKIES` | from `APP_URL` | Force secure cookies on (`1`) or off (`0`) |
 | `BACKUP_URL` | none | Docker image only: where Litestream sends backups, like `s3://bucket/tandem.db?endpoint=…`. Credentials come from `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` |
 
-**Parent locked out and no email set up?** Run `DATA_DIR=./data node scripts/reset-password.js parent@example.com` on the server to print a temporary password.
+**Parent locked out and no email set up?** Run `DATA_DIR=./data node scripts/reset-password.js parent@example.com` on the server to print a temporary password. With Docker: `docker compose exec -u node tandem node scripts/reset-password.js parent@example.com`.
 
 ## Development
 
 ```bash
-npm test        # 33 tests: record integrity, schedules, email, password reset and full two-parent flows over HTTP
+npm test        # 37 tests: record integrity, schedules, email, password reset and full two-parent flows over HTTP
 npm run dev     # restart on file changes
 ```
 
@@ -107,6 +129,10 @@ Ideas, roughly in order. Help is welcome.
 - Holiday and vacation schedules that override the regular rotation
 - Publishing daily record fingerprints to a public timestamp service, so even a parent who hasn't logged in recently is protected
 - One account in more than one family (blended families)
+
+## How it's built
+
+Tandem was written with a lot of help from an AI coding assistant (Claude). Every feature has automated tests, and the whole app was checked by hand with two parents, but it hasn't had an outside security review yet. Reviews, issues and pull requests are very welcome.
 
 ## License
 

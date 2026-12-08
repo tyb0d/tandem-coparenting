@@ -11,6 +11,8 @@ kill_timeout = 15
   OPERATOR_NAME = ""
   CONTACT_EMAIL = ""
   SOURCE_URL = ""
+  # Fly's proxy sits in front and adds each visitor's address.
+  TRUST_PROXY = "1"
 
 # SQLite lives on this volume. Run exactly ONE machine: a second machine
 # would get its own empty disk, and parents would see different data.

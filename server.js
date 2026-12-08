@@ -18,7 +18,12 @@ const app = createApp({
   trustProxy: env.TRUST_PROXY === '1',
   secureCookies: env.SECURE_COOKIES ? env.SECURE_COOKIES === '1' : undefined,
   sourceUrl: env.SOURCE_URL || '',
-  mailer: createMailer({ provider: emailProvider, apiKey: env.EMAIL_API_KEY, from: env.EMAIL_FROM }),
+  mailer: createMailer({
+    provider: emailProvider,
+    apiKey: env.EMAIL_API_KEY,
+    from: env.EMAIL_FROM,
+    smtp: { host: env.SMTP_HOST, port: env.SMTP_PORT, user: env.SMTP_USER, password: env.SMTP_PASSWORD, tls: env.SMTP_TLS || 'auto' },
+  }),
   operator: { name: env.OPERATOR_NAME || '', email: env.CONTACT_EMAIL || '' },
 });
 
