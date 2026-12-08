@@ -81,7 +81,7 @@ Open http://localhost:3000, create an account, and open the invite link in a pri
 ## Development
 
 ```bash
-npm test        # 32 tests: record integrity, schedules, email, password reset and full two-parent flows over HTTP
+npm test        # 33 tests: record integrity, schedules, email, password reset and full two-parent flows over HTTP
 npm run dev     # restart on file changes
 ```
 

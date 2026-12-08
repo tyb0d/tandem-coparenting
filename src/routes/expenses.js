@@ -38,8 +38,11 @@ export function otherShare(e) {
   return Math.round((e.amount_cents * (100 - e.payer_share_pct)) / 100);
 }
 
-function statusBadge(status) {
-  return html`<span class="status status-${status}">${{ pending: 'Waiting for review', approved: 'Approved', disputed: 'Disputed', confirmed: 'Confirmed' }[status]}</span>`;
+const EXPENSE_STATUS = { pending: 'Waiting for review', approved: 'Approved', disputed: 'Disputed' };
+const PAYMENT_STATUS = { pending: 'Waiting for confirmation', confirmed: 'Confirmed', disputed: 'Not received' };
+
+function statusBadge(status, labels = EXPENSE_STATUS) {
+  return html`<span class="status status-${status}">${labels[status]}</span>`;
 }
 
 function expensesPage(ctx, { error } = {}, status = 200) {
@@ -88,7 +91,7 @@ function expensesPage(ctx, { error } = {}, status = 200) {
       ${payments.length ? html`<ul class="plain ledger-list">${payments.map((p) => html`<li>
         <div class="line"><strong>${ctx.nameOf(p.from_id)} paid ${p.to_id === ctx.user.id ? 'you' : ctx.fullNameOf(p.to_id)}</strong> <span class="amount">${fmtMoney(p.amount_cents, cur)}</span></div>
         <div class="muted small">${fmtDate(p.paid_on)}${p.note ? ` · ${p.note}` : ''}</div>
-        <div>${statusBadge(p.status)}</div>
+        <div>${statusBadge(p.status, PAYMENT_STATUS)}</div>
         ${p.to_id === ctx.user.id && p.status === 'pending' ? html`<form method="post" class="respond row">${csrfField(ctx)}
           <button class="primary" formaction="/payments/${p.id}/confirm">I received it</button>
           <button class="button" formaction="/payments/${p.id}/dispute">I didn’t get this</button></form>` : ''}

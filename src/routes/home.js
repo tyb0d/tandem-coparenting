@@ -2,7 +2,7 @@ import { html, csrfField } from '../html.js';
 import { roleOn, nextHandoff } from '../schedule.js';
 import { acceptedSwaps, pendingProposals, describeProposal } from './calendar.js';
 import { balance } from './expenses.js';
-import { addDays, fmtDate, fmtMoney, APP_NAME } from '../util.js';
+import { addDays, fmtDate, fmtClock, fmtMoney, listNames, APP_NAME } from '../util.js';
 
 function landing(ctx) {
   ctx.render({
@@ -36,7 +36,7 @@ function dashboard(ctx) {
   const upcoming = ctx.db.prepare('SELECT * FROM events WHERE family_id = ? AND cancelled_at IS NULL AND date BETWEEN ? AND ? ORDER BY date, time LIMIT 8')
     .all(fam.id, ctx.today, addDays(ctx.today, 14));
   const net = balance(ctx.db, fam.id, ctx.user.id);
-  const kids = ctx.children.length ? ctx.children.map((c) => c.name).join(' and ') : 'The kids';
+  const kids = ctx.children.length ? listNames(ctx.children.map((c) => c.name)) : 'The kids';
   const todos = [];
   if (unread) todos.push(html`<li><a href="/messages">${unread} unread message${unread > 1 ? 's' : ''}</a></li>`);
   for (const p of toAnswer) {
@@ -68,7 +68,7 @@ function dashboard(ctx) {
     </section>
     <div class="two-col">
       <section class="card"><h2>Coming up</h2>
-        ${upcoming.length ? html`<ul class="plain">${upcoming.map((e) => html`<li><strong>${fmtDate(e.date, { weekday: 'short', month: 'short', day: 'numeric' })}${e.time ? `, ${e.time}` : ''}</strong> · ${e.title}</li>`)}</ul>`
+        ${upcoming.length ? html`<ul class="plain">${upcoming.map((e) => html`<li><strong>${fmtDate(e.date, { weekday: 'short', month: 'short', day: 'numeric' })}${e.time ? `, ${fmtClock(e.time)}` : ''}</strong> · ${e.title}</li>`)}</ul>`
           : html`<p class="muted">Nothing in the next two weeks.</p>`}
         <p><a href="/calendar">Open calendar</a></p>
       </section>

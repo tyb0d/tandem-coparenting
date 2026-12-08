@@ -63,26 +63,35 @@
       return li;
     };
 
+    // Messages from the other parent that arrived while this tab was hidden.
+    // They count as read only once the parent actually comes back to the tab.
+    let unreadShown = false;
+    const markRead = async () => {
+      if (!unreadShown || document.visibilityState !== 'visible') return;
+      const res = await fetch('/api/messages/read', { method: 'POST', headers: { 'X-CSRF-Token': csrf } });
+      if (res.ok) unreadShown = false;
+    };
+
     const poll = async () => {
       try {
         const res = await fetch(`/api/messages?after=${thread.dataset.lastId}`, { headers: { Accept: 'application/json' } });
         if (!res.ok) return;
         const data = await res.json();
-        let gotTheirs = false;
         for (const m of data.messages) {
           if (document.getElementById(`m${m.id}`)) continue;
           thread.append(render(m));
           thread.dataset.lastId = m.id;
-          if (!m.mine) gotTheirs = true;
+          if (!m.mine) unreadShown = true;
         }
         for (const s of data.seen) {
           const el = thread.querySelector(`[data-seen-for="${s.id}"]`);
           if (el) el.textContent = s.text;
         }
-        if (data.messages.length) scrollDown();
-        if (gotTheirs && document.visibilityState === 'visible') {
-          await fetch('/api/messages/read', { method: 'POST', headers: { 'X-CSRF-Token': csrf } });
+        if (data.messages.length) {
+          document.querySelector('.thread-card .empty')?.remove();
+          scrollDown();
         }
+        await markRead();
       } catch { /* offline; try again next tick */ }
     };
     setInterval(poll, 8000);

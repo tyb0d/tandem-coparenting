@@ -3,7 +3,7 @@ import { tx } from '../db.js';
 import { append } from '../ledger.js';
 import { roleOn } from '../schedule.js';
 import { describeSchedule } from './family.js';
-import { HttpError, isYmd, addDays, dayNumber, mondayOf, fmtDate, fmtDateTime } from '../util.js';
+import { HttpError, isYmd, addDays, dayNumber, mondayOf, fmtDate, fmtDateTime, fmtClock } from '../util.js';
 import { notify } from '../notify.js';
 
 export function acceptedSwaps(db, familyId) {
@@ -42,6 +42,25 @@ export function proposalCard(ctx, p) {
   </li>`;
 }
 
+// Your own requests the other parent answered in the last two weeks, so a
+// decline (and the reason) doesn't just silently disappear from the page.
+function recentAnswers(ctx) {
+  const since = new Date(Date.now() - 14 * 86400000).toISOString();
+  return ctx.db.prepare(`SELECT * FROM proposals WHERE family_id = ? AND requested_by = ? AND status IN ('accepted', 'declined')
+    AND responded_at >= ? ORDER BY responded_at DESC LIMIT 5`).all(ctx.family.id, ctx.user.id, since)
+    .map((p) => ({ ...p, data: JSON.parse(p.data) }));
+}
+
+function answerCard(ctx, p) {
+  return html`<li class="proposal">
+    <div><span class="status status-${p.status === 'accepted' ? 'approved' : 'disputed'}">${p.status === 'accepted' ? 'Accepted' : 'Declined'}</span>
+      <strong>${p.type === 'swap' ? 'Day swap' : 'Schedule change'}</strong> by ${ctx.nameOf(p.responded_by)}
+      <span class="muted small">· ${fmtDateTime(p.responded_at, ctx.family.timezone)}</span></div>
+    <div>${describeProposal(ctx, p)}</div>
+    ${p.response_note ? html`<blockquote>${p.response_note}</blockquote>` : ''}
+  </li>`;
+}
+
 function monthParam(ctx) {
   const m = ctx.query.get('month');
   if (m && /^\d{4}-\d{2}$/.test(m) && isYmd(`${m}-01`)) return m;
@@ -68,6 +87,9 @@ export function register(r) {
     const days = [];
     for (let d = gridStart; d <= gridEnd; d = addDays(d, 1)) days.push(d);
     const pending = pendingProposals(ctx.db, ctx.family.id);
+    const toAnswer = pending.filter((p) => p.requested_by !== ctx.user.id);
+    const mineWaiting = pending.filter((p) => p.requested_by === ctx.user.id);
+    const answers = recentAnswers(ctx);
     const monthLabel = fmtDate(first, { month: 'long', year: 'numeric' });
     const hasSchedule = Boolean(ctx.family.schedule_cycle) || swaps.length > 0;
     const monthEvents = events.filter((e) => e.date >= first && e.date <= last);
@@ -76,7 +98,9 @@ export function register(r) {
       title: 'Calendar',
       active: 'calendar',
       body: html`
-      ${pending.length ? html`<section class="card highlight"><h2>Waiting for a reply</h2><ul class="plain proposals">${pending.map((p) => proposalCard(ctx, p))}</ul></section>` : ''}
+      ${toAnswer.length ? html`<section class="card highlight"><h2>Needs your reply</h2><ul class="plain proposals">${toAnswer.map((p) => proposalCard(ctx, p))}</ul></section>` : ''}
+      ${mineWaiting.length ? html`<section class="card"><h2>Waiting for ${ctx.other?.name ?? 'the other parent'}</h2><ul class="plain proposals">${mineWaiting.map((p) => proposalCard(ctx, p))}</ul></section>` : ''}
+      ${answers.length ? html`<section class="card"><h2>Recent answers to your requests</h2><ul class="plain proposals">${answers.map((p) => answerCard(ctx, p))}</ul></section>` : ''}
       <section class="card">
         <div class="cal-head">
           <a class="button" href="/calendar?month=${shiftMonth(month, -1)}" aria-label="Previous month">‹</a>
@@ -96,7 +120,7 @@ export function register(r) {
             const label = `${fmtDate(d)}${role ? `, with ${ctx.roleName(role) === 'You' ? 'you' : ctx.roleName(role)}` : ''}${dayEvents.length ? `, ${dayEvents.length} event${dayEvents.length > 1 ? 's' : ''}` : ''}`;
             return html`<div role="cell" aria-label="${label}" class="day ${role ? `role-${role}` : ''} ${d < first || d > last ? 'outside' : ''} ${d === ctx.today ? 'today' : ''}">
               <span class="num">${Number(d.slice(8))}</span>${swapped ? html`<span class="swap-mark" title="Changed by agreement">↔</span>` : ''}
-              ${dayEvents.map((e) => html`<span class="ev" title="${e.title}">${e.time ? `${e.time} ` : ''}${e.title}</span>`)}
+              ${dayEvents.map((e) => html`<span class="ev" title="${e.title}">${e.time ? `${fmtClock(e.time)} ` : ''}${e.title}</span>`)}
             </div>`;
           })}</div>`)}
         </div>
@@ -106,7 +130,7 @@ export function register(r) {
       <section class="card">
         <h2>Events this month</h2>
         ${monthEvents.length ? html`<ul class="plain events">${monthEvents.map((e) => html`<li>
-          <strong>${fmtDate(e.date)}${e.time ? `, ${e.time}` : ''}</strong> · ${e.title}
+          <strong>${fmtDate(e.date)}${e.time ? `, ${fmtClock(e.time)}` : ''}</strong> · ${e.title}
           ${e.notes ? html`<div class="muted">${e.notes}</div>` : ''}
           <div class="muted small">Added by ${ctx.nameOf(e.created_by)}
           ${e.created_by === ctx.user.id ? html` · <form method="post" action="/events/${e.id}/cancel" class="inline">${csrfField(ctx)}<button class="linklike">Cancel event</button></form>` : ''}</div>

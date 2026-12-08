@@ -1,6 +1,6 @@
 import { html, raw, csrfField, page } from '../html.js';
 import { entries, verify, head, shortHash, FORMAT, FORMAT_VERSION } from '../ledger.js';
-import { HttpError, isYmd, addDays, todayIn, fmtDate, fmtDateTime, fmtMoney, APP_NAME } from '../util.js';
+import { HttpError, isYmd, addDays, todayIn, fmtDate, fmtDateTime, fmtClock, fmtMoney, listNames, APP_NAME } from '../util.js';
 import { describeSchedule } from './family.js';
 import { checkConsistency } from '../consistency.js';
 import { RateLimiter } from '../auth.js';
@@ -38,7 +38,7 @@ export function describeEntry(e, names, roleNames) {
     case 'child.added': return `${who} added ${p.name} as a child.`;
     case 'message.sent': return `${who} sent message #${p.message}.`;
     case 'messages.read': return `${who} opened ${p.messages.length} message${p.messages.length === 1 ? '' : 's'} (#${p.messages.join(', #')}).`;
-    case 'event.created': return `${who} added the event “${p.title}” on ${fmtDate(p.date)}${p.time ? ` at ${p.time}` : ''}.`;
+    case 'event.created': return `${who} added the event “${p.title}” on ${fmtDate(p.date)}${p.time ? ` at ${fmtClock(p.time)}` : ''}.`;
     case 'event.cancelled': return `${who} cancelled the event “${p.title}” on ${fmtDate(p.date)}.`;
     case 'schedule.set': return `${who} set the custody schedule: ${sched(p.cycle, p.start)}`;
     case 'schedule.proposed': return `${who} proposed a new custody schedule (request #${p.proposal}): ${sched(p.cycle, p.start)}${note}`;
@@ -199,7 +199,7 @@ export function register(r, app) {
       <header>
         <h1>Co-parenting record: ${ctx.family.name}</h1>
         <table class="facts">
-          <tr><th>Parents</th><td>${ctx.parents.map((p) => p.name).join(' and ')}</td></tr>
+          <tr><th>Parents</th><td>${listNames(ctx.parents.map((p) => p.name))}</td></tr>
           ${ctx.children.length ? html`<tr><th>Children</th><td>${ctx.children.map((c) => c.name).join(', ')}</td></tr>` : ''}
           <tr><th>Period</th><td>${fmtDate(from)} to ${fmtDate(to)} (times shown in ${tz})</td></tr>
           <tr><th>Generated</th><td>${fmtDateTime(new Date().toISOString(), tz)} by ${ctx.user.name}, using ${APP_NAME}</td></tr>

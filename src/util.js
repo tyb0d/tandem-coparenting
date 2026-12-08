@@ -58,6 +58,17 @@ export function fmtTime(iso, tz) {
   return new Intl.DateTimeFormat('en-US', { timeZone: tz, timeStyle: 'short' }).format(new Date(iso));
 }
 
+// An event's "HH:MM" as the rest of the app shows times, like "3:30 PM".
+export function fmtClock(hhmm) {
+  if (!/^\d{2}:\d{2}$/.test(hhmm ?? '')) return hhmm ?? '';
+  return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', timeStyle: 'short' }).format(new Date(`2000-01-01T${hhmm}:00Z`));
+}
+
+// "Maya", "Maya and Leo", "Maya, Leo and Ava".
+export function listNames(names) {
+  return new Intl.ListFormat('en-US', { style: 'long', type: 'conjunction' }).format(names);
+}
+
 export function fmtDate(ymd, opts = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) {
   return new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...opts }).format(new Date(ymd + 'T00:00:00Z'));
 }

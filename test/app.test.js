@@ -84,6 +84,8 @@ test('invite link joins the second parent once', async () => {
   assert.equal(again.status, 404, 'invite links work once');
   const settings = await a.get('/settings');
   assert.doesNotMatch(settings.text_, /Invite the other parent/);
+  await a.post('/settings/children', { name: 'Ava' });
+  assert.match((await b.get('/')).text_, /Maya, Leo, and Ava are with/);
 });
 
 test('requests without the CSRF token or from another site are refused', async () => {
@@ -155,7 +157,7 @@ test('calendar: swap requests need the other parent', async () => {
   const ev = await b.post('/events', { title: 'Dentist', date: '2026-12-16', time: '15:30' });
   assert.equal(ev.status, 303);
   const withEvent = await a.get('/calendar?month=2026-12');
-  assert.match(withEvent.text_, /15:30 Dentist/);
+  assert.match(withEvent.text_, /3:30\sPM Dentist/, 'event times read like the rest of the app');
   const evId = /\/events\/(\d+)\/cancel/.exec((await b.get('/calendar?month=2026-12')).text_)[1];
   assert.equal((await a.post(`/events/${evId}/cancel`)).status, 403, 'only the creator can cancel');
   assert.equal((await b.post(`/events/${evId}/cancel`)).status, 303);
@@ -172,6 +174,26 @@ test('schedule changes are proposals once both parents are in', async () => {
   await a.post(`/proposals/${id}/accept`);
   const after = await a.get('/calendar?month=2026-12');
   assert.match(after.text_, /aria-label="Tue, Dec 8, 2026, with Blair"/);
+});
+
+test('a declined request and its reason stay visible to the parent who asked', async () => {
+  const { a, b } = await setupFamily(t);
+  await b.post('/swaps', { from: '2026-12-19', to: '2026-12-20', role: 'B', note: 'Tournament weekend' });
+  const bWaiting = await b.get('/calendar?month=2026-12');
+  assert.match(bWaiting.text_, /<h2>Waiting for Alex<\/h2>/);
+  assert.doesNotMatch(bWaiting.text_, /Needs your reply/);
+
+  const aCal = await a.get('/calendar?month=2026-12');
+  assert.match(aCal.text_, /<h2>Needs your reply<\/h2>/);
+  const id = /\/proposals\/(\d+)\/decline/.exec(aCal.text_)[1];
+  await a.post(`/proposals/${id}/decline`, { note: 'That’s my family reunion' });
+
+  const bCal = await b.get('/calendar?month=2026-12');
+  assert.match(bCal.text_, /Recent answers to your requests/);
+  assert.match(bCal.text_, /Declined<\/span>/);
+  assert.match(bCal.text_, /That’s my family reunion/);
+  assert.doesNotMatch(bCal.text_, /Waiting for Alex/);
+  assert.doesNotMatch((await a.get('/calendar?month=2026-12')).text_, /Recent answers/, 'only the asker sees answers');
 });
 
 test('expenses: receipts, review, balance and payments', async () => {
@@ -207,6 +229,7 @@ test('expenses: receipts, review, balance and payments', async () => {
   await b.post('/payments', { amount: '50', paid_on: '2026-12-06', note: 'Venmo' });
   aView = await a.get('/expenses');
   const payId = /\/payments\/(\d+)\/confirm/.exec(aView.text_)[1];
+  assert.match(aView.text_, /Waiting for confirmation/);
   assert.equal((await b.post(`/payments/${payId}/confirm`)).status, 403);
   await a.post(`/payments/${payId}/confirm`);
   aView = await a.get('/expenses');
