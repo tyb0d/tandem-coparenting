@@ -1,0 +1,15 @@
+# Continuous backup of the one file that holds everything (receipts included).
+# BACKUP_URL examples:
+#   s3://my-bucket/tandem.db?endpoint=fly.storage.tigris.dev&region=auto       (Fly Tigris)
+#   s3://my-bucket/tandem.db?endpoint=<account-id>.r2.cloudflarestorage.com    (Cloudflare R2)
+# Credentials come from AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY.
+dbs:
+  - path: ${DATA_DIR}/tandem.db
+    replica:
+      url: ${BACKUP_URL}
+
+# A full snapshot every day, kept for 30 days, so you can roll back to any
+# point in the last month (say, after a bad deploy), not just the latest state.
+snapshot:
+  interval: 24h
+  retention: 720h

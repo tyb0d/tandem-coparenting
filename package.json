@@ -1,0 +1,34 @@
+{
+  "name": "tandem-coparenting",
+  "version": "0.1.0",
+  "description": "A free, open-source co-parenting app: shared custody calendar, expense splitting, and a message history that can't be quietly edited.",
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tyb0d/tandem-coparenting.git"
+  },
+  "homepage": "https://github.com/tyb0d/tandem-coparenting#readme",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "bin": {
+    "tandem": "server.js"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test test/",
+    "verify": "node scripts/verify-export.js"
+  },
+  "keywords": [
+    "co-parenting",
+    "coparenting",
+    "custody",
+    "custody-calendar",
+    "divorce",
+    "shared-parenting",
+    "expense-splitting",
+    "self-hosted"
+  ]
+}

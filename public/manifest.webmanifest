@@ -1,0 +1,9 @@
+{
+  "name": "Tandem co-parenting",
+  "short_name": "Tandem",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f4ef",
+  "theme_color": "#2f6f6a",
+  "icons": [{ "src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
